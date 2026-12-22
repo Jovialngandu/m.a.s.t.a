@@ -267,3 +267,47 @@ impl ToolExecutor {
 fn parse_kb(rest: &str) -> Option<u64> {
     rest.split_whitespace().next()?.parse::<u64>().ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn executor() -> ToolExecutor {
+        ToolExecutor::new(Policy::default())
+    }
+
+    #[test]
+    fn fs_read_tail_refuse_chemin_hors_racines() {
+        let exec = executor();
+
+        // Chemin direct en dehors des racines autorisées (/var/log, /tmp).
+        let err = exec
+            .fs_read_tail(&json!({"path": "/etc/hostname"}))
+            .unwrap_err();
+        assert!(matches!(err, ToolError::PolicyDenied(_)));
+
+        // Traversée ".." : /tmp/../etc/hostname canonise vers /etc/hostname.
+        let err = exec
+            .fs_read_tail(&json!({"path": "/tmp/../etc/hostname"}))
+            .unwrap_err();
+        assert!(matches!(err, ToolError::PolicyDenied(_)));
+    }
+
+    #[test]
+    fn net_probe_refuse_hote_ou_port_non_autorise() {
+        let exec = executor();
+
+        // Hôte non listé, même sur un port autorisé.
+        let err = exec
+            .net_probe(&json!({"host": "example.com", "port": 80}))
+            .unwrap_err();
+        assert!(matches!(err, ToolError::PolicyDenied(_)));
+
+        // Hôte autorisé mais port hors liste.
+        let err = exec
+            .net_probe(&json!({"host": "127.0.0.1", "port": 22}))
+            .unwrap_err();
+        assert!(matches!(err, ToolError::PolicyDenied(_)));
+    }
+}
