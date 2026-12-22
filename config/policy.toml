@@ -1,0 +1,15 @@
+[fs]
+allowed_roots = [
+    "/var/log",
+    "/tmp",
+]
+max_lines = 200
+max_bytes = 65536
+
+[net]
+allowed_hosts = [
+    "127.0.0.1",
+    "localhost",
+]
+allowed_ports = [80, 443, 7331, 8080, 11434]
+timeout_ms = 1500
