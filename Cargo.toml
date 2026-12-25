@@ -4,6 +4,8 @@ members = [
     "crates/masta-core",
     "crates/masta-tools",
     "crates/masta-store",
+    "crates/masta-brain",
+    "crates/masta-engine",
 ]
 
 [workspace.package]
