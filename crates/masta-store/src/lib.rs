@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     executed_at TEXT NOT NULL,
     payload TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_audit_proposal ON audit_logs(proposal_id);
+-- Une proposition ne peut produire qu'un seul reçu (anti-rejeu).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_proposal_unique ON audit_logs(proposal_id);
 CREATE INDEX IF NOT EXISTS idx_audit_correlation ON audit_logs(correlation_id);
 ";
 
@@ -153,6 +154,22 @@ impl Store {
     pub fn get_proposal(&self, proposal_id: Uuid) -> Result<Option<ActionProposal>, StoreError> {
         match self.conn.query_row(
             "SELECT payload FROM proposals WHERE proposal_id = ?1",
+            params![proposal_id.to_string()],
+            |r| r.get::<_, String>(0),
+        ) {
+            Ok(payload) => Ok(Some(serde_json::from_str(&payload)?)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Reçu existant pour une proposition (anti-rejeu / idempotence).
+    pub fn get_receipt_by_proposal(
+        &self,
+        proposal_id: Uuid,
+    ) -> Result<Option<ExecutionReceipt>, StoreError> {
+        match self.conn.query_row(
+            "SELECT payload FROM audit_logs WHERE proposal_id = ?1",
             params![proposal_id.to_string()],
             |r| r.get::<_, String>(0),
         ) {
