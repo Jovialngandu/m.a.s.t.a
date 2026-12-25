@@ -12,6 +12,8 @@ pub enum EngineError {
     Store(#[from] StoreError),
     #[error("outil: {0}")]
     Tool(#[from] ToolError),
+    #[error("proposition déjà exécutée")]
+    AlreadyExecuted(ExecutionReceipt),
 }
 
 /// Moteur M.A.S.T.A. : orchestre brain -> store -> tools.
@@ -51,11 +53,20 @@ impl Engine {
 
     /// Exécute une proposition déjà persistée.
     /// `approved = false` produit un receipt `Denied` tracé, sans toucher aux outils.
+    /// Anti-rejeu : une proposition ne produit qu'un seul reçu.
     pub fn execute_proposal(
         &self,
         proposal: &ActionProposal,
         approved: bool,
     ) -> Result<ExecutionReceipt, EngineError> {
+        // Pré-check : rejeu séquentiel → pas de ré-exécution de l'outil.
+        if let Some(existing) = self
+            .store
+            .get_receipt_by_proposal(proposal.proposal_id)?
+        {
+            return Err(EngineError::AlreadyExecuted(existing));
+        }
+
         let receipt = if approved {
             self.executor.execute(
                 proposal.proposal_id,
@@ -75,8 +86,15 @@ impl Engine {
                 executed_at: Utc::now(),
             }
         };
-        self.store.insert_receipt(&receipt)?;
-        Ok(receipt)
+        // Filet de sécurité : si deux exécutions concurrentes passent le pré-check,
+        // l'index unique sur audit_logs(proposal_id) rejette le second insert.
+        match self.store.insert_receipt(&receipt) {
+            Ok(()) => Ok(receipt),
+            Err(e) => match self.store.get_receipt_by_proposal(proposal.proposal_id)? {
+                Some(existing) => Err(EngineError::AlreadyExecuted(existing)),
+                None => Err(e.into()),
+            },
+        }
     }
 
     /// Relit une proposition persistée (validation y/n en CLI comme en daemon).
@@ -113,6 +131,24 @@ mod tests {
         let receipt = engine.execute_proposal(&proposal, true).unwrap();
 
         assert_eq!(receipt.status, ExecutionStatus::Ok);
+        assert_eq!(engine.counts().unwrap(), (1, 1, 1));
+    }
+
+    #[test]
+    fn anti_rejeu_seconde_execution_refusee() {
+        let engine = engine();
+        let event = EventEnvelope::from_cli_prompt("pourquoi le serveur est lent ?");
+        let proposal = engine.propose(&event).unwrap().unwrap();
+
+        let first = engine.execute_proposal(&proposal, true).unwrap();
+
+        // Second approve sur le même proposal_id : pas de ré-exécution, pas de 2e reçu.
+        match engine.execute_proposal(&proposal, true) {
+            Err(EngineError::AlreadyExecuted(existing)) => {
+                assert_eq!(existing.receipt_id, first.receipt_id);
+            }
+            other => panic!("attendu AlreadyExecuted, obtenu {other:?}"),
+        }
         assert_eq!(engine.counts().unwrap(), (1, 1, 1));
     }
 
