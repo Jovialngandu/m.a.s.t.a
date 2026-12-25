@@ -5,6 +5,7 @@ members = [
     "crates/masta-tools",
     "crates/masta-store",
     "crates/masta-brain",
+    "crates/masta-cli",
     "crates/masta-engine",
 ]
 
