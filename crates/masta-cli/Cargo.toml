@@ -1,0 +1,16 @@
+[package]
+name = "masta-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "masta"
+path = "src/main.rs"
+
+[dependencies]
+masta-core = { path = "../masta-core" }
+masta-engine = { path = "../masta-engine" }
+masta-tools = { path = "../masta-tools" }
+serde_json.workspace = true
+toml = "0.8"
