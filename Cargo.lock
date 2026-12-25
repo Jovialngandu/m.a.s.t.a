@@ -216,11 +216,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "masta-brain"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "masta-core",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "masta-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "masta-engine"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "masta-brain",
+ "masta-core",
+ "masta-store",
+ "masta-tools",
  "serde_json",
  "thiserror",
  "uuid",
