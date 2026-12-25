@@ -79,6 +79,14 @@ impl Engine {
         Ok(receipt)
     }
 
+    /// Relit une proposition persistée (validation y/n en CLI comme en daemon).
+    pub fn get_proposal(
+        &self,
+        proposal_id: uuid::Uuid,
+    ) -> Result<Option<ActionProposal>, EngineError> {
+        Ok(self.store.get_proposal(proposal_id)?)
+    }
+
     /// (events, proposals, audit_logs) — utilitaire de test et de diagnostic.
     pub fn counts(&self) -> Result<(i64, i64, i64), EngineError> {
         Ok(self.store.counts()?)
