@@ -1,0 +1,15 @@
+[package]
+name = "masta-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+masta-brain = { path = "../masta-brain" }
+masta-core = { path = "../masta-core" }
+masta-store = { path = "../masta-store" }
+masta-tools = { path = "../masta-tools" }
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
