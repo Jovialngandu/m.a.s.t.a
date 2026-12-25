@@ -1,11 +1,12 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
-use masta_core::{ActionProposal, EventEnvelope, ExecutionReceipt};
-use masta_engine::Engine;
+use masta_core::{ActionProposal, EventEnvelope};
+use masta_engine::{Engine, EngineError};
 use masta_tools::Policy;
 use serde::Deserialize;
 use std::path::Path as FsPath;
@@ -86,7 +87,7 @@ async fn approve_proposal(
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,
     Json(body): Json<ApprovalBody>,
-) -> Result<Json<ExecutionReceipt>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let engine = state
         .engine
         .lock()
@@ -95,8 +96,14 @@ async fn approve_proposal(
         .get_proposal(id)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    let receipt = engine
-        .execute_proposal(&proposal, body.approved)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(receipt))
+    match engine.execute_proposal(&proposal, body.approved) {
+        Ok(receipt) => Ok(Json(receipt).into_response()),
+        // Anti-rejeu : la proposition a déjà un reçu → 409 + reçu existant.
+        Err(EngineError::AlreadyExecuted(receipt)) => {
+            let mut res = Json(receipt).into_response();
+            *res.status_mut() = StatusCode::CONFLICT;
+            Ok(res)
+        }
+        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    }
 }
